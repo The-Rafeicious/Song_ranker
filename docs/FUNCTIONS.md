@@ -160,6 +160,7 @@ Developer authentication, catalogue edits, records and controlled resets.
 | [api_dev_bulk_songs](../songranker/developer/dev.py#L729) | `` | Serve dev bulk songs; POST /api/dev/bulk_songs. |
 | [api_dev_trivia_records](../songranker/developer/dev.py#L776) | `` | Serve dev trivia records; POST /api/dev/trivia-records. |
 | [api_dev_tournament_placements](../songranker/developer/dev.py#L793) | `tournament_id` | Serve dev tournament placements; POST /api/dev/tournaments/<int:tournament_id>/placements. |
+| [catalogue_archives](../songranker/developer/dev.py#L819) | `` | List private snapshots, export JSON, or atomically archive and restore records. |
 
 ## songranker/developer/dev_catalog.py
 
@@ -527,33 +528,33 @@ Bracket generation, tournament voting/results and detailed Tournament Stats.
 
 | Definition | Signature | Purpose |
 | --- | --- | --- |
-| [tournament](../songranker/modes/tournament.py#L15) | `` | Use the shared application shell; catalogue scopes load with the collection. |
-| [api_generate_bracket](../songranker/modes/tournament.py#L23) | `` | Serve generate bracket; GET /api/generate_bracket. |
-| [_tournament_seed_order](../songranker/modes/tournament.py#L133) | `size, rng=random` | Protect the top four seeds, vary nearby lower seeds, and randomise sides. |
-| [_tournament_matches](../songranker/modes/tournament.py#L153) | `conn, tournament_id` | Read one bracket's saved matches in round and match order. |
-| [_round_points](../songranker/modes/tournament.py#L166) | `size, round_number` | Current-policy knockout win points; preference Elo is owned separately. |
-| [api_tournament_vote](../songranker/modes/tournament.py#L173) | `` | Serve tournament vote; POST /api/tournament_vote. |
-| [api_tournaments_list](../songranker/modes/tournament.py#L338) | `` | Serve tournaments list; GET /api/tournaments. |
-| [api_tournament_detail](../songranker/modes/tournament.py#L353) | `tournament_id` | Serve tournament detail; GET /api/tournaments/<int:tournament_id>. |
-| [tournament_stats_page](../songranker/modes/tournament.py#L382) | `` | Read-only tournament dashboard; ranking APIs and game actions stay separate. |
-| [tournament_bracket_page](../songranker/modes/tournament.py#L405) | `tournament_id` | A shareable, read-only bracket workspace with saved match inspection. |
-| [api_tournament_stats](../songranker/modes/tournament.py#L420) | `` | Tournament-only leaderboard; regular Elo and history are not involved. |
-| [api_tournament_complete](../songranker/modes/tournament.py#L458) | `` | Serve tournament complete; POST /api/tournament_complete. |
-| [number](../songranker/modes/tournament.py#L537) | `value` | Read a finite nonnegative saved tournament number, returning unknown for invalid values. |
-| [saved_time](../songranker/modes/tournament.py#L548) | `value` | Resolve the saved tournament timestamp for report display. |
-| [stage_name](../songranker/modes/tournament.py#L572) | `size, round_number, match_type='bracket'` | Label a saved bracket stage, third-place playoff or unsupported historical round. |
-| [recorded_result](../songranker/modes/tournament.py#L599) | `match` | Accept only completed matches with distinct winner/loser identities consistent with saved participants. |
-| [podium_points](../songranker/modes/tournament.py#L615) | `sid, matches` | Sum a participant's recorded win points, preserving unknown points or absent participation. |
-| [build_tournament_stats](../songranker/modes/tournament.py#L633) | `conn, now=None, selected=None, archive_page=1, competition_only=False` | A caller-owned snapshot; no writes, API calls, history cap or Elo inference. |
-| [build_tournament_stats.identity](../songranker/modes/tournament.py#L746) | `sid, absent='Not recorded'` | Resolve a saved participant with a safe unavailable/not-recorded report identity. |
-| [build_tournament_stats.scope](../songranker/modes/tournament.py#L758) | `t` | Resolve a bracket's saved scope to its current collection identity or a historical fallback. |
-| [build_tournament_stats.breakdown](../songranker/modes/tournament.py#L916) | `counter, keys` | Convert bracket counters into labelled counts and shares for the current report set. |
-| [build_tournament_stats.category](../songranker/modes/tournament.py#L990) | `kind, identities, links` | Aggregate entered-song tournament evidence into collection leaders. |
-| [local_tournament_stats_page](../songranker/modes/tournament.py#L1188) | `` | Compare artist/album-only brackets without contributing to competition. |
-| [build_local_tournament_stats](../songranker/modes/tournament.py#L1225) | `conn, scope='all', scope_id=None, page=1` | Raw local results: only finished brackets reveal participant comparisons. Scope filters apply before every aggregate; archived unfinished Blind identities stay hidden. Counts are observed results, not a new cross-library rating. |
-| [build_local_tournament_stats.rank](../songranker/modes/tournament.py#L1269) | `rows` | Order observed titles, then win rate and match evidence; names break ties. |
-| [profile_tournament_details](../songranker/modes/tournament.py#L1312) | `conn, song_ids, options=None` | Aggregate all entries, then filter/order a bounded page of saved finishes. |
-| [archive_entry_results](../songranker/modes/tournament.py#L1367) | `conn, bracket, selected=None` | Return each saved entrant's finish and current-policy recorded points. |
+| [tournament](../songranker/modes/tournament.py#L16) | `` | Use the shared application shell; catalogue scopes load with the collection. |
+| [api_generate_bracket](../songranker/modes/tournament.py#L24) | `` | Serve generate bracket; GET /api/generate_bracket. |
+| [_tournament_seed_order](../songranker/modes/tournament.py#L134) | `size, rng=random` | Protect the top four seeds, vary nearby lower seeds, and randomise sides. |
+| [_tournament_matches](../songranker/modes/tournament.py#L154) | `conn, tournament_id` | Read one bracket's saved matches in round and match order. |
+| [_round_points](../songranker/modes/tournament.py#L167) | `size, round_number` | Current-policy knockout win points; preference Elo is owned separately. |
+| [api_tournament_vote](../songranker/modes/tournament.py#L174) | `` | Serve tournament vote; POST /api/tournament_vote. |
+| [api_tournaments_list](../songranker/modes/tournament.py#L341) | `` | Serve tournaments list; GET /api/tournaments. |
+| [api_tournament_detail](../songranker/modes/tournament.py#L356) | `tournament_id` | Serve tournament detail; GET /api/tournaments/<int:tournament_id>. |
+| [tournament_stats_page](../songranker/modes/tournament.py#L386) | `` | Read-only tournament dashboard; ranking APIs and game actions stay separate. |
+| [tournament_bracket_page](../songranker/modes/tournament.py#L409) | `tournament_id` | A shareable, read-only bracket workspace with saved match inspection. |
+| [api_tournament_stats](../songranker/modes/tournament.py#L424) | `` | Tournament-only leaderboard; regular Elo and history are not involved. |
+| [api_tournament_complete](../songranker/modes/tournament.py#L462) | `` | Serve tournament complete; POST /api/tournament_complete. |
+| [number](../songranker/modes/tournament.py#L543) | `value` | Read a finite nonnegative saved tournament number, returning unknown for invalid values. |
+| [saved_time](../songranker/modes/tournament.py#L554) | `value` | Resolve the saved tournament timestamp for report display. |
+| [stage_name](../songranker/modes/tournament.py#L578) | `size, round_number, match_type='bracket'` | Label a saved bracket stage, third-place playoff or unsupported historical round. |
+| [recorded_result](../songranker/modes/tournament.py#L605) | `match` | Accept only completed matches with distinct winner/loser identities consistent with saved participants. |
+| [podium_points](../songranker/modes/tournament.py#L621) | `sid, matches` | Sum a participant's recorded win points, preserving unknown points or absent participation. |
+| [build_tournament_stats](../songranker/modes/tournament.py#L639) | `conn, now=None, selected=None, archive_page=1, competition_only=False` | A caller-owned snapshot; no writes, API calls, history cap or Elo inference. |
+| [build_tournament_stats.identity](../songranker/modes/tournament.py#L752) | `sid, absent='Not recorded'` | Resolve a saved participant with a safe unavailable/not-recorded report identity. |
+| [build_tournament_stats.scope](../songranker/modes/tournament.py#L764) | `t` | Resolve a bracket's saved scope to its current collection identity or a historical fallback. |
+| [build_tournament_stats.breakdown](../songranker/modes/tournament.py#L922) | `counter, keys` | Convert bracket counters into labelled counts and shares for the current report set. |
+| [build_tournament_stats.category](../songranker/modes/tournament.py#L996) | `kind, identities, links` | Aggregate entered-song tournament evidence into collection leaders. |
+| [local_tournament_stats_page](../songranker/modes/tournament.py#L1194) | `` | Compare artist/album-only brackets without contributing to competition. |
+| [build_local_tournament_stats](../songranker/modes/tournament.py#L1231) | `conn, scope='all', scope_id=None, page=1` | Raw local results: only finished brackets reveal participant comparisons. Scope filters apply before every aggregate; archived unfinished Blind identities stay hidden. Counts are observed results, not a new cross-library rating. |
+| [build_local_tournament_stats.rank](../songranker/modes/tournament.py#L1275) | `rows` | Order observed titles, then win rate and match evidence; names break ties. |
+| [profile_tournament_details](../songranker/modes/tournament.py#L1318) | `conn, song_ids, options=None` | Aggregate all entries, then filter/order a bounded page of saved finishes. |
+| [archive_entry_results](../songranker/modes/tournament.py#L1373) | `conn, bracket, selected=None` | Return each saved entrant's finish and current-policy recorded points. |
 
 ## songranker/modes/tournament_scoring.py
 
@@ -860,6 +861,20 @@ Flask configuration, managed connections, song hydration and catalogue writes.
 | [link_artists_to_song](../songranker/services.py#L293) | `conn, song_id, artist_string, default_cover=None, *, artist_names=None` | Splits an artist string and links each artist via the song_artists junction table. |
 | [link_genres_to_song](../songranker/services.py#L317) | `conn, song_id, genre_string` | Splits a genre string and links each tag via the song_genres junction table. |
 
+## songranker/storage/catalogue_archive.py
+
+Reversible catalogue removal. JSON records live in the same transaction and backups as play.
+
+| Definition | Signature | Purpose |
+| --- | --- | --- |
+| [available](../songranker/storage/catalogue_archive.py#L24) | `conn` | Available; reads sqlite_master. |
+| [archive_list](../songranker/storage/catalogue_archive.py#L28) | `conn` | Archive list; reads catalogue_archives. |
+| [bracket_paused](../songranker/storage/catalogue_archive.py#L37) | `conn, tournament_id` | An in-progress bracket waits for its original participants, including eliminated entries. |
+| [archive](../songranker/storage/catalogue_archive.py#L45) | `conn, kind, record_id` | Move catalogue rows and history out of play under the caller's immediate write lock. |
+| [archive.read](../songranker/storage/catalogue_archive.py#L62) | `table, condition` | Read. |
+| [insert_rows](../songranker/storage/catalogue_archive.py#L105) | `conn, table, rows` | Restore original keys and update only defaults created by song insert triggers. |
+| [restore](../songranker/storage/catalogue_archive.py#L119) | `conn, archive_id` | Restore shared results once, regardless of which participant is restored first. |
+
 ## songranker/storage/competition.py
 
 Configured database paths and one-time V2-to-V3 catalogue-only bootstrap.
@@ -1139,9 +1154,9 @@ Preserve public routes, asset order and profile reads across module consolidatio
 | [Assets.handle_starttag](../tests/test_architecture.py#L28) | `self, tag, attrs` | Handle starttag. |
 | [ArchitectureTests.register](../tests/test_architecture.py#L40) | `self` | Register the launcher's actual feature owners without running startup sync. |
 | [ArchitectureTests.test_all_previous_urls_methods_and_endpoint_names_are_preserved](../tests/test_architecture.py#L45) | `self` | Verify all previous urls methods and endpoint names are preserved. |
-| [ArchitectureTests.test_retired_match_network_has_no_routes_or_public_assets](../tests/test_architecture.py#L80) | `self` | Verify retired match network has no routes or public assets. |
-| [ArchitectureTests.test_pages_use_one_asset_registry_and_last_shared_baseline](../tests/test_architecture.py#L90) | `self` | Verify pages use one asset registry and last shared baseline. |
-| [ArchitectureTests.test_collection_profiles_share_identity_payloads_and_are_read_only](../tests/test_architecture.py#L140) | `self` | Verify collection profiles share identity payloads and are read only. |
+| [ArchitectureTests.test_retired_match_network_has_no_routes_or_public_assets](../tests/test_architecture.py#L81) | `self` | Verify retired match network has no routes or public assets. |
+| [ArchitectureTests.test_pages_use_one_asset_registry_and_last_shared_baseline](../tests/test_architecture.py#L91) | `self` | Verify pages use one asset registry and last shared baseline. |
+| [ArchitectureTests.test_collection_profiles_share_identity_payloads_and_are_read_only](../tests/test_architecture.py#L141) | `self` | Verify collection profiles share identity payloads and are read only. |
 
 ## tests/test_bulk_source_review.py
 
@@ -1583,6 +1598,9 @@ Preference transaction/HTTP regressions; no source/live database is written.
 | [PreferenceTests.test_http_receipts_owner_binding_and_admin_permissions](../tests/test_preferences.py#L372) | `self` | Verify http receipts owner binding and admin permissions. |
 | [PreferenceTests.test_http_invalid_payloads_do_not_write](../tests/test_preferences.py#L391) | `self` | Verify http invalid payloads do not write. |
 | [PreferenceTests.test_song_removal_voids_influence_preserves_receipt_without_automatic_backup](../tests/test_preferences.py#L398) | `self` | Verify song removal voids influence preserves receipt without automatic backup. |
+| [ArchiveTests.admin](../tests/test_preferences.py#L429) | `self` | Admin. |
+| [ArchiveTests.test_album_and_opponent_restore_in_either_order_preserves_new_votes](../tests/test_preferences.py#L435) | `self` | Verify album and opponent restore in either order preserves new votes. |
+| [ArchiveTests.test_bracket_pauses_and_conflicting_restore_rolls_back](../tests/test_preferences.py#L466) | `self` | Verify bracket pauses and conflicting restore rolls back. |
 
 ## tests/test_preview_delivery.py
 
@@ -2158,4 +2176,4 @@ Source/asset checks, generated function ownership and unified test commands.
 | [javascript](../tools/check.py#L374) | `` | Run script syntax, DOM interaction suites and the served Dev integration. |
 | [main](../tools/check.py#L384) | `argv=None` | Select an independently runnable validation group or the complete PR gate. |
 
-Total: **1468 Python definitions**.
+Total: **1479 Python definitions**.

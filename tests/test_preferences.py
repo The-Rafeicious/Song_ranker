@@ -416,3 +416,73 @@ class PreferenceTests(unittest.TestCase):
 
 
 if __name__=='__main__':unittest.main()
+
+
+class ArchiveTests(unittest.TestCase):
+    setUp = PreferenceTests.setUp
+    connect = PreferenceTests.connect
+    scalar = PreferenceTests.scalar
+    offer = PreferenceTests.offer
+    vote = PreferenceTests.vote
+    payload = PreferenceTests.payload
+
+    def admin(self):
+        client = services.app.test_client()
+        with client.session_transaction() as state:
+            state["is_admin"] = True
+        return client
+
+    def test_album_and_opponent_restore_in_either_order_preserves_new_votes(self):
+        client = self.admin()
+        path = "/api/dev/archives"
+        self.assertEqual(services.app.test_client().get(path).status_code, 302)
+        self.vote(pair=(1, 6))
+        self.vote(winner=7, pair=(7, 8))
+        self.conn.execute("UPDATE song_details SET preview_note='saved' WHERE song_id=1")
+        self.conn.execute("UPDATE song_vibe_progress SET completed_passes=2 WHERE song_id=1")
+        self.conn.commit()
+        result = client.post(path, json=dict(action="archive", kind="albums", id=1))
+        self.assertEqual(result.status_code, 200, result.data)
+        key = result.json["id"]
+        self.assertEqual(len(client.get(path + "?download=" + str(key)).json["songs"]), 5)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM albums"), 1)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM history"), 1)
+        self.assertEqual(self.scalar("SELECT elo_score FROM songs WHERE id=6"), 1200)
+        self.assertFalse(client.get("/api/background-previews").json["songs"])
+        other = client.post(path, json=dict(action="archive", kind="songs", id=6)).json["id"]
+        self.vote(winner=9, pair=(9, 10))
+        for archive_id, count in [(key, 2), (other, 3)]:
+            restore = client.post(path, json=dict(action="restore", id=archive_id))
+            self.assertEqual(restore.status_code, 200, restore.data)
+            self.assertEqual(self.scalar("SELECT COUNT(*) FROM history"), count)
+        self.assertEqual(self.scalar("SELECT preview_note FROM song_details WHERE song_id=1"), "saved")
+        self.assertEqual(self.scalar("SELECT completed_passes FROM song_vibe_progress WHERE song_id=1"), 2)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM song_artists"), 10)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM song_genres"), 10)
+        self.assertEqual(client.get(path).json["archives"], [])
+        self.assertEqual(client.post(path, json=dict(action="restore", id=key)).status_code, 409)
+        self.assertFalse(self.conn.execute("PRAGMA foreign_key_check").fetchall())
+
+    def test_bracket_pauses_and_conflicting_restore_rolls_back(self):
+        self.conn.executescript("""
+            INSERT INTO tournaments(id,size,scope_type,status) VALUES(1,8,'global','in_progress');
+            INSERT INTO tournament_entries SELECT 1,id,id FROM songs WHERE id<=8;
+            INSERT INTO tournament_matches(tournament_id,round_number,match_number,song1_id,song2_id)
+            VALUES(1,1,1,1,2);
+        """)
+        client = self.admin()
+        path = "/api/dev/archives"
+        key = client.post(path, json=dict(action="archive", kind="songs", id=1)).json["id"]
+        detail = client.get("/api/tournaments/1").json
+        self.assertTrue(detail["has_archived_entries"])
+        self.assertIsNone(detail["matches"][0]["song1_id"])
+        self.conn.execute("INSERT INTO songs(title,album_id,track_number) VALUES('Replacement',1,1)")
+        self.conn.commit()
+        self.assertEqual(client.post(path, json=dict(action="restore", id=key)).status_code, 409)
+        self.assertEqual(self.scalar("SELECT COUNT(*) FROM catalogue_archives"), 1)
+        self.conn.execute("UPDATE songs SET track_number=20 WHERE title='Replacement'")
+        self.conn.commit()
+        self.assertEqual(client.post(path, json=dict(action="restore", id=key)).status_code, 200)
+        detail = client.get("/api/tournaments/1").json
+        self.assertFalse(detail["has_archived_entries"])
+        self.assertEqual(detail["matches"][0]["song1_id"], 1)

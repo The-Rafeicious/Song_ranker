@@ -483,7 +483,9 @@ window.TournamentBracket = (() => {
             // An advancing identity only appears after its feeder has resolved.
             if(round>1&&revealing&&!reduced&&(bronze?![1,2].every(n=>shown.has(byKey.get(`${rounds-1}:${n}`)?.id)):!shown.has(byKey.get(`${round-1}:${(n-1)*2+side+1}`)?.id)))id=null;
             const hidden=data.tournament.is_blind&&data.tournament.status!=='completed'&&!resolved, song=tracks.get(Number(id));
-            const name=hidden?'Hidden track':song?.title||(id?'Track unavailable':'Awaiting winner'), won=resolved&&m.winner_id===id, lost=resolved&&m.loser_id===id;
+            const absent = saved && !saved[slot] && (round === 1 || saved.status === 'completed');
+            const name = hidden ? 'Hidden track' : song?.title || (absent ? 'Archived or deleted · #' + saved.id : id ? 'Track unavailable' : 'Awaiting winner');
+            const won = id && resolved && m.winner_id === id, lost = id && resolved && m.loser_id === id;
             html+=`<button type="button" class="bracket-track ${won?'is-winner':''} ${lost?'is-eliminated':''} ${id&&id===selected?'is-route':''}" data-map-track="${hidden||!song?'':id||''}" title="${esc(name)}" aria-pressed="${!!id&&id===selected}" aria-expanded="${open&&id===selected}" ${open&&id===selected?`aria-controls="bracket-detail-${instance}-${selectedMatch}"`:""} aria-label="${esc(name)}, ${won?'Winner':lost?'Eliminated':'Pending'}" ${!id||hidden||!song?'disabled':''}>${!hidden&&song?.cover_url?`<img data-cover src="${esc(song.cover_url)}" alt="" loading="lazy">`:""}<span>${esc(name)}</span><b>${won?'✓':lost?'×':'·'}</b></button>`;
           }
           if(open)html+=inspection();

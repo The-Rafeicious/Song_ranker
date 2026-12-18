@@ -1262,3 +1262,26 @@ body[data-page="dev"] #main .metadata-review .health-row small {grid-column:1/-1
 
 .dev-system .git-next-step[data-state="database_remote_ahead"] { background: #5b9bff0a; border-color: #5b9bff66; }
 .dev-system .git-next-step:is([data-state="database_conflict"], [data-state="database_check_failed"]) { background: #ff66750a; border-color: #ff667566; }
+
+body[data-page="dev"] .catalogue-archive summary {
+  cursor: pointer;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 44px;
+}
+body[data-page="dev"] .catalogue-archive .health-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 12px;
+}
+body[data-page="dev"] .catalogue-archive .compact-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+body[data-page="dev"] .catalogue-archive small {
+  display: block;
+  color: var(--muted);
+}
