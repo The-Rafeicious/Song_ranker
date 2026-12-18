@@ -812,3 +812,49 @@ def api_dev_tournament_placements(tournament_id):
     except (ValueError,TypeError) as exc:
         conn.rollback();return jsonify(message=str(exc)),400
     finally:conn.close()
+
+
+@app.route("/api/dev/archives", methods=["GET", "POST"])
+@admin_required
+def catalogue_archives():
+    """List private snapshots, export JSON, or atomically archive and restore records."""
+    from contextlib import closing
+    from songranker.storage import catalogue_archive as library
+    from songranker.modes.preferences import ensure_seeds, PreferenceError
+
+    with closing(get_db_connection()) as conn:
+        if request.method == "GET":
+            if "download" in request.args:
+                key = request.args.get("download", type=int)
+                if key is None or not 0 < key < 2**63:
+                    abort(404)
+                row = library.available(conn) and conn.execute(
+                    "SELECT payload FROM catalogue_archives WHERE id=?", (key,)).fetchone()
+                if not row:
+                    abort(404)
+                response = app.response_class(row["payload"], mimetype="application/json")
+                response.headers["Content-Disposition"] = f'attachment; filename="archive-{key}.json"'
+            else:
+                response = jsonify(archives=library.archive_list(conn))
+            response.headers["Cache-Control"] = "private, no-store"
+            return response
+        data = json_fields()
+        key = data.get("id")
+        action = data.get("action")
+        if type(key) is not int or not 0 < key < 2**63 or action not in ("archive", "restore"):
+            return jsonify(message="Choose an item and an archive action."), 400
+        try:
+            with conn:
+                conn.execute("BEGIN IMMEDIATE")
+                ensure_seeds(conn)
+                if action == "archive":
+                    key = library.archive(conn, data.get("kind"), key)
+                else:
+                    library.restore(conn, key)
+            return jsonify(id=key, message="Archived and ratings rebuilt." if action == "archive"
+                           else "Restored and ratings rebuilt.")
+        except (PreferenceError, ValueError) as error:
+            return jsonify(message=str(error)), 409
+        except sqlite3.IntegrityError:
+            return jsonify(message="A linked record is missing or a track position is occupied. "
+                           "Restore the parent album or resolve the conflict in Dev, then retry."), 409

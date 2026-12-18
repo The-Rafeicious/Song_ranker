@@ -1482,9 +1482,30 @@
     $("#dev-main").innerHTML = devTitle(type === "tags" ? "Tags" : type[0].toUpperCase()+type.slice(1)) +
       `<section class="panel dev-table-panel"><div class="dev-table-toolbar"><form class="search-form" id="manage-search"><input id="manage-query" type="search" aria-label="Search ${type}" placeholder="Search ${type}…" value="${esc(tableQuery)}"><button type="submit">Search</button></form><div class="dev-table-tools">${type === "albums" ? '<label class="table-order-label">Album visibility <select id="table-album-visibility"><option value="">All releases</option><option value="Hidden">Hidden only</option><option value="Visible">Visible only</option></select></label>' : ""}<button class="btn" type="button" data-table-panel="filters" aria-controls="table-filters" aria-expanded="${tablePanel === "filters"}">Filters <span class="table-tool-count" id="table-filter-count"></span></button><button class="btn" type="button" data-table-panel="columns" aria-controls="table-columns" aria-expanded="${tablePanel === "columns"}">Columns <span class="table-tool-count">${columns(type).length}</span></button></div></div>${tableFiltersMarkup(type)}${columnChooser(type)}<div class="table-state-bar"><span id="table-state-label" role="status"></span><button class="btn small" type="button" data-table-clear>Clear filters</button></div><div id="table-filter-chips" class="table-filter-chips"></div><div class="table-view-bar"><label class="table-order-label">Order <select id="table-order" aria-label="Order by">${tableColumns[type].filter(([k])=>!["cover_url","apple_track_url"].includes(k)).map(([key,name])=>`<option value="${key}" ${tableSort === key ? "selected" : ""}>${name}</option>`).join("")}</select></label><button class="btn small" type="button" data-table-direction aria-label="Reverse order">${tableDir === 1 ? "↑" : "↓"}</button><button class="btn small" type="button" data-table-reset-order>Reset order</button><label>Rows <select id="table-page-size">${[15,30,60,100].map(n=>`<option ${tablePageSize === n ? "selected" : ""}>${n}</option>`).join("")}</select></label><label>Page <input id="table-page" type="number" min="1" value="${tablePage+1}" aria-label="Go to page"></label>${tablePager()}</div><div class="table-count" role="status"></div><div class="data-scroll dev-catalog-scroll" tabindex="0" role="region" aria-label="${type} table"><table class="data-table dev-catalog-table"><thead><tr>${columns(type).map(([k,name])=>`<th class="table-col-${k}" scope="col" aria-sort="${tableSort === k ? (tableDir === 1 ? "ascending" : "descending") : "none"}"><button type="button" data-sort="${k}">${name}</button></th>`).join("")}<th class="dev-actions-cell" scope="col">Actions</th></tr></thead><tbody id="manage-rows"></tbody></table></div><div class="dev-pagination"><span class="table-count"></span>${tablePager()}</div></section>`;
     configureTableFilter();renderTableBody(type);
+    if (type === "songs" || type === "albums") {
+      const panel = document.createElement("details");
+      panel.className = "panel catalogue-archive";
+      panel.innerHTML = '<summary>Archived songs and albums</summary><div role="status"></div>';
+      $("#dev-main .page-head").after(panel);
+      panel.addEventListener("toggle", async () => {
+        if (!panel.open) return;
+        const list = panel.querySelector("div");
+        list.textContent = "Loading archive…";
+        try {
+          const {archives} = await api("/api/dev/archives");
+          list.innerHTML = archives.map(item => `<article class="health-row">
+            <div class="compact-copy"><strong class="${item.kind === "albums" ? "album" : "song"}">${esc(item.title)}</strong>
+            <small>${item.kind === "albums" ? "Album" : "Song"} #${item.original_id} · ${item.tracks} track${item.tracks === 1 ? "" : "s"} · ${esc(item.created_at)}</small></div>
+            <div class="table-actions"><a class="btn small" href="/api/dev/archives?download=${item.id}" download>Save JSON</a>
+            <button class="btn small" type="button" data-restore="${item.id}">Restore</button></div></article>`).join("") || "No archived songs or albums.";
+        } catch (error) {
+          list.textContent = error.message;
+        }
+      });
+    }
   }
   function recordTools(type, r) {
-    return (type === "songs" ? `<button class="btn small" type="button" data-preview-quality="${r.id}">Preview quality</button><button class="btn small" type="button" data-catalog-source="${r.id}">Apple source</button><button class="btn small" type="button" data-catalog-single="${r.id}">Make Single</button>` : type === "albums" ? `<button class="btn small" type="button" data-catalog-album="${r.id}">Inspect tracks</button>` : "") + `<button class="btn small danger" type="button" data-delete="${type}" data-id="${r.id}">Delete</button>`;
+    return (type === "songs" ? `<button class="btn small" type="button" data-preview-quality="${r.id}">Preview quality</button><button class="btn small" type="button" data-catalog-source="${r.id}">Apple source</button><button class="btn small" type="button" data-catalog-single="${r.id}">Make Single</button>` : type === "albums" ? `<button class="btn small" type="button" data-catalog-album="${r.id}">Inspect tracks</button>` : "") + (["songs", "albums"].includes(type) ? `<button class="btn small" type="button" data-archive="${type}" data-id="${r.id}">Archive</button>` : "") + `<button class="btn small danger" type="button" data-delete="${type}" data-id="${r.id}">Delete</button>`;
   }
   function recordActions(type, r) {
     return `<div class="table-actions"><button class="btn small" type="button" data-edit="${type}" data-id="${r.id}" aria-label="Edit ${esc(r.name)}">Edit</button><button class="btn small" type="button" data-record-more="${type}" data-id="${r.id}" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for ${esc(r.name)}">More ▾</button></div>`;
@@ -2134,6 +2155,9 @@
         preview_bad: values.preview_bad === "on",
         preview_note: values.preview_note || "",
       });
+    } else if (name === "archive" || name === "restore") {
+      result = await api("/api/dev/archives", {action: name, kind: toolTarget.kind, id: toolTarget.id});
+      try { localStorage.setItem("catalogueChanged", String(Date.now())); } catch {}
     } else if (name === "delete") {
       await deleteLocal(toolTarget.type, toolTarget.id);
       return;
@@ -2691,6 +2715,13 @@
       "",
       "/tournament?tournament=" + data.tournament.id,
     );
+    if (data.has_archived_entries && data.tournament.status === "in_progress") {
+      main.innerHTML = `<section class="panel"><h1 class="tournament">Bracket #${Number(id)} paused</h1>
+        <p>Restore archived entries in Dev to continue.</p>
+        <a class="btn tournament" href="/tournament/${Number(id)}/bracket">View bracket</a>
+        <a class="btn" href="/tournament">Other tournaments</a></section>`;
+      return;
+    }
     if (data.tournament.status === "completed") {
       renderChampion(autoplay);
       return;
@@ -3041,7 +3072,8 @@
     const { tournament, tracks, matches } = bracketState,
       s = tracks.get(Number(tournament.champion_id));
     if (!s) {
-      main.innerHTML = '<div class="empty">Champion unavailable</div>';
+      main.innerHTML = `<section class="panel"><h1 class="tournament">Tournament #${tournament.id}</h1>
+        <p>Champion archived or deleted</p><button class="btn tournament" data-replay-bracket>View bracket &amp; replay</button></section>`;
       return;
     }
     const final = matches
@@ -3273,6 +3305,19 @@
         if(b.closest(".dev-pagination"))$(".dev-table-toolbar")?.scrollIntoView?.({block:"start"});
       }
       if (b.dataset.edit) editRecord(b.dataset.edit, Number(b.dataset.id));
+      if (b.dataset.archive || b.dataset.restore) {
+        const kind = b.dataset.archive;
+        const id = Number(b.dataset.restore || b.dataset.id);
+        const title = kind ? byId(records(kind), id).name : b.closest("article").querySelector("strong").textContent;
+        editTarget = null;
+        toolTarget = { name: kind ? "archive" : "restore", id, kind };
+        const action = kind ? "Archive" : "Restore";
+        const description = kind
+          ? "Hide this " + (kind === "albums" ? "album and all its active songs" : "song") +
+            " from play and public pages. Elo will be recalculated. Shared Shelves rounds and unfinished brackets wait for all archived tracks to return."
+          : "Return this selection and its saved results to the catalogue and recalculate Elo.";
+        openDialog(action + " selection", `<strong>${esc(title)}</strong><p>${description}</p>`, action);
+      }
       if (b.dataset.delete)
         deleteRecord(b.dataset.delete, Number(b.dataset.id));
       if (b.dataset.import) await importSong(Number(b.dataset.import));

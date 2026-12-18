@@ -1221,6 +1221,17 @@
       }
     }
 
+    window.addEventListener("storage", event => {
+      if (event.key !== "catalogueChanged") return;
+      quiet();
+      catalogue = null;
+      track = anchor = handoff = null;
+      nowPlaying.hidden = true;
+      card.hidden = true;
+      audio.removeAttribute("src");
+      audio.load();
+      if (requested) schedule();
+    });
     toggle.addEventListener("click", () => {
       if (requested) {
         preferenceValue = "paused";

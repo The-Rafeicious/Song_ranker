@@ -1,6 +1,7 @@
 from songranker.modes.tournament_scoring import round_points, rounds, scored_match, scored_matches
 from flask import render_template, request, jsonify, abort, redirect, url_for
 from songranker.modes.selection import tournament_tracks
+from songranker.storage.catalogue_archive import bracket_paused
 from songranker.services import app, get_db_connection
 from songranker.reports.stats_activity import attach_reports, coverage_milestone
 from collections import Counter, defaultdict
@@ -224,6 +225,8 @@ def api_tournament_vote():
                 points_awarded=scored_match(dict(match),dict(tournament))["points_awarded"],
                 matches=_tournament_matches(conn, tournament_id),
             )
+        if bracket_paused(conn, tournament["id"]):
+            return jsonify(error="Restore archived entries in Dev to resume this bracket."), 409
         if tournament["status"] != "in_progress":
             conn.rollback()
             return jsonify({"error": "Tournament is not in progress."}), 409
@@ -370,6 +373,7 @@ def api_tournament_detail(tournament_id):
         return jsonify(
             {
                 "tournament": dict(tournament),
+                "has_archived_entries": bracket_paused(conn, tournament_id),
                 "entries": [dict(row) for row in entries],
                 "matches": _tournament_matches(conn, tournament_id),
             }
@@ -476,6 +480,8 @@ def api_tournament_complete():
             if tournament["champion_id"] == champion_id:
                 return jsonify({"success": True, "already_completed": True})
             return jsonify({"error": "Tournament has already been completed."}), 409
+        if bracket_paused(conn, tournament["id"]):
+            return jsonify(error="Restore archived entries in Dev to resume this bracket."), 409
         if tournament["status"] != "in_progress":
             conn.rollback()
             return jsonify({"error": "Tournament is not in progress."}), 409

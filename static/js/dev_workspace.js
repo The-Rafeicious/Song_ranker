@@ -248,7 +248,7 @@ window.DevWorkspace = (() => {
         !replay &&
         (node.id === "editor-close" ||
           node.matches(
-            "[data-edit],[data-tool],[data-delete],[data-catalog-source],[data-catalog-single],[data-catalog-album],[data-preview-quality],[data-system-stop],[data-vibe-edit],[data-vibe-maintain]",
+            "[data-edit],[data-tool],[data-delete],[data-archive],[data-restore],[data-catalog-source],[data-catalog-single],[data-catalog-album],[data-preview-quality],[data-system-stop],[data-vibe-edit],[data-vibe-maintain]",
           ))
       ) {
         event.preventDefault();
